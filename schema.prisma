@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PASSENGER
+  DRIVER
+  ADMIN
+}
+
+enum DriverStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum RideStatus {
+  REQUESTED
+  ACCEPTED
+  ARRIVED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum ServiceType {
+  PASSENGER
+  DELIVERY
+  PRIVATE
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  phone        String   @unique
+  passwordHash String
+  role         Role     @default(PASSENGER)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  driver       Driver?
+  passengerRides Ride[] @relation("PassengerRides")
+  driverRides    Ride[] @relation("DriverRides")
+}
+
+model Driver {
+  id             String       @id @default(cuid())
+  userId         String       @unique
+  user           User         @relation(fields: [userId], references: [id])
+  governorate    String
+  motorcycleType String
+  plateNumber    String
+  status         DriverStatus @default(PENDING)
+  available      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+}
+
+model Ride {
+  id                String      @id @default(cuid())
+  passengerId       String
+  passenger         User        @relation("PassengerRides", fields: [passengerId], references: [id])
+  driverId          String?
+  driver            User?       @relation("DriverRides", fields: [driverId], references: [id])
+  fromGovernorate   String
+  toGovernorate     String
+  pickup            String
+  destination       String
+  serviceType       ServiceType
+  offeredFareYer    Int
+  finalFareYer      Int?
+  status            RideStatus  @default(REQUESTED)
+  cancellationNote  String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+  acceptedAt        DateTime?
+  completedAt       DateTime?
+  @@index([status, fromGovernorate, createdAt])
+  @@index([passengerId, createdAt])
+  @@index([driverId, status])
+}
+
+model FareRule {
+  id             String   @id @default(cuid())
+  governorate    String   @unique
+  baseFareYer    Int      @default(500)
+  perKmFareYer   Int      @default(200)
+  minimumFareYer Int      @default(500)
+  updatedAt      DateTime @updatedAt
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
